@@ -3,6 +3,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
 const rateLimit = require('express-rate-limit');
+const fs = require('fs');
 const path = require('path');
 const dotenv = require('dotenv');
 
@@ -19,6 +20,9 @@ const { errorHandler, notFound } = require('./middlewares/errorHandler');
 
 const app = express();
 let usingDevMemoryStore = false;
+const frontendDistPath = path.resolve(__dirname, '..', 'frontend', 'dist');
+const frontendIndexPath = path.join(frontendDistPath, 'index.html');
+const hasFrontendBuild = fs.existsSync(frontendIndexPath);
 
 connectDB();
 
@@ -43,20 +47,24 @@ const limiter = rateLimit({
   message: { error: 'Too many requests, please try again later.' }
 });
 
-app.get('/', (req, res) => {
-  res.json({
-    status: 'ok',
-    service: 'ledger-ai-api',
-    endpoints: {
-      health: '/health',
-      apiHealth: '/api/health'
-    }
-  });
-});
-
 app.get(['/api/health', '/health'], (req, res) => {
   res.json({ status: 'ok', service: 'ledger-ai-api' });
 });
+
+if (hasFrontendBuild) {
+  app.use(express.static(frontendDistPath));
+} else {
+  app.get('/', (req, res) => {
+    res.json({
+      status: 'ok',
+      service: 'ledger-ai-api',
+      endpoints: {
+        health: '/health',
+        apiHealth: '/api/health'
+      }
+    });
+  });
+}
 
 const requireDatabase = async (req, res, next) => {
   if (usingDevMemoryStore) {
@@ -91,10 +99,17 @@ app.use(['/api/auth', '/auth'], authRoutes);
 app.use(['/api/expenses', '/expenses'], expenseRoutes);
 app.use(['/api/ai', '/ai'], aiRoutes);
 
+if (hasFrontendBuild) {
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api/')) return next();
+    return res.sendFile(frontendIndexPath);
+  });
+}
+
 app.use(notFound);
 app.use(errorHandler);
 
-if (process.env.NODE_ENV !== 'production') {
+if (require.main === module) {
   const PORT = process.env.PORT;
   if (!PORT) {
     console.warn('PORT environment variable is not set. Falling back to PORT=5000.');
