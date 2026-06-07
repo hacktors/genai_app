@@ -35,7 +35,7 @@ app.use(helmet({
     }
   }
 }));
-app.use(cors({ origin: allowedOrigin, credentials: allowedOrigin !== '*' }));
+app.use(cors({ origin: "https://genai-app-ten.vercel.app", credentials: true !== '*' }));
 app.use(express.json({ limit: '1mb' }));
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
