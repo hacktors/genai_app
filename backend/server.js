@@ -26,7 +26,27 @@ const hasFrontendBuild = fs.existsSync(frontendIndexPath);
 
 connectDB();
 
-const allowedOrigin = process.env.CLIENT_ORIGIN || '*';
+const getAllowedOrigins = () => {
+  const origins = (process.env.CLIENT_ORIGIN || '*')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+  return origins.length ? origins : ['*'];
+};
+
+const allowedOrigins = getAllowedOrigins();
+const allowAllOrigins = allowedOrigins.includes('*');
+const corsOptions = {
+  origin(origin, callback) {
+    if (!origin || allowAllOrigins || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+
+    return callback(new Error(`CORS blocked request from origin: ${origin}`));
+  },
+  credentials: !allowAllOrigins
+};
 
 app.use(helmet({
   contentSecurityPolicy: {
@@ -35,7 +55,7 @@ app.use(helmet({
     }
   }
 }));
-app.use(cors({ origin: "https://genai-app-ten.vercel.app", credentials: true !== '*' }));
+app.use(cors(corsOptions));
 app.use(express.json({ limit: '1mb' }));
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 

@@ -1,6 +1,16 @@
 import axios from 'axios';
 
-const apiBaseURL = (import.meta.env?.VITE_BACKEND_URL || '').replace(/\/api\/?$/, '');
+const stripApiSuffix = (url) => url.replace(/\/api\/?$/, '');
+
+const isLocalBackendURL = (url) => {
+  if (!url) return false;
+  return /^(?:https?:\/\/)?(?:localhost|127(?:\.\d{1,3}){3}|0(?:\.0){3}|\[?::1\]?)(?::\d+)?(?:\/|$)/i.test(url);
+};
+
+const configuredApiBaseURL = stripApiSuffix((import.meta.env?.VITE_BACKEND_URL || '').trim());
+const apiBaseURL = import.meta.env?.PROD && isLocalBackendURL(configuredApiBaseURL)
+  ? ''
+  : configuredApiBaseURL;
 
 const api = axios.create({
   baseURL: apiBaseURL
