@@ -68,10 +68,60 @@ const upload = multer({
   limits: { fileSize: 10 * 1000 * 1000 }
 });
 
-const allowedOrigin = process.env.CLIENT_ORIGIN || '*';
+const normalizeOrigin = (origin) => {
+  if (!origin || origin === '*') return origin;
+
+  try {
+    return new URL(origin).origin;
+  } catch {
+    return origin.replace(/\/+$/, '');
+  }
+};
+
+const getAllowedOrigins = () => {
+  const envOrigins = [
+    process.env.CLIENT_ORIGIN,
+    process.env.CORS_ORIGIN,
+    process.env.ALLOWED_ORIGINS,
+    process.env.FRONTEND_URL,
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : ''
+  ];
+
+  const origins = envOrigins
+    .join(',')
+    .split(',')
+    .map((origin) => origin.trim())
+    .map(normalizeOrigin)
+    .filter(Boolean);
+
+  return [...new Set([
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'https://genai-app-ten.vercel.app',
+    ...origins
+  ])];
+};
+
+const allowedOrigins = getAllowedOrigins();
+const allowAllOrigins = allowedOrigins.includes('*');
+const isAllowedOrigin = (origin) => {
+  const normalizedOrigin = normalizeOrigin(origin);
+
+  if (!normalizedOrigin || allowAllOrigins || allowedOrigins.includes(normalizedOrigin)) {
+    return true;
+  }
+
+  return /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(normalizedOrigin);
+};
 
 app.use(helmet({ contentSecurityPolicy: { directives: { mediaSrc: ["'self'", 'data:'] } } }));
-app.use(cors({ origin: allowedOrigin, credentials: allowedOrigin !== '*' }));
+app.use(cors({
+  origin(origin, callback) {
+    return callback(null, isAllowedOrigin(origin));
+  },
+  credentials: !allowAllOrigins,
+  optionsSuccessStatus: 204
+}));
 app.use(express.json({ limit: '1mb' }));
 app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 app.use(rateLimit({ windowMs: 15 * 60 * 1000, max: 100, standardHeaders: true, legacyHeaders: false }));
